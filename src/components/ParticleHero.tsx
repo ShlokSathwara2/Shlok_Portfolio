@@ -504,7 +504,7 @@ export default function ParticleHero() {
                 Contact
               </a>
               <a
-                href="/Resume_2608.pdf"
+                href="/Shlok_Sathwara_Resume.pdf"
                 download
                 className="hero-cta hero-cta-ghost"
               >

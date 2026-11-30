@@ -795,5 +795,5 @@ export const contact = {
   location: "Vadodara, Gujarat, India",
   intro:
     "Have a project in mind or just want to chat? I'm always open to new opportunities and interesting conversations.",
-  resume: "/Resume_2608.pdf",
+  resume: "/Shlok_Sathwara_Resume.pdf",
 };
