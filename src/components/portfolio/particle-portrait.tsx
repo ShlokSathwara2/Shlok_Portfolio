@@ -56,6 +56,9 @@ export default function ParticlePortrait() {
   const photoRef = useRef<HTMLDivElement>(null);
   const dots = useRef<Dot[]>([]);
   const prog = useRef(0);
+  const lastDrawnProg = useRef(-1);
+  const lastDotCount = useRef(0);
+  const isVisible = useRef(true);
   const rafId = useRef(0);
   const [currentWord, setCurrentWord] = useState<string>("DEVELOPER");
   const [portraitBox, setPortraitBox] = useState({
@@ -159,11 +162,12 @@ export default function ParticlePortrait() {
     img.onload = () => buildDots(img);
   }, [buildDots, reduced]);
 
-  /* ── Canvas Render Loop ── */
+  /* ── Canvas Render Loop (dirty-checked & viewport-gated for 120fps) ── */
   useEffect(() => {
     if (reduced) return;
     const c = canvasRef.current;
-    if (!c) return;
+    const st = stageRef.current;
+    if (!c || !st) return;
     const ctx = c.getContext("2d");
     if (!ctx) return;
 
@@ -173,71 +177,84 @@ export default function ParticlePortrait() {
       c.height = window.innerHeight * dpr;
       c.style.width = window.innerWidth + "px";
       c.style.height = window.innerHeight + "px";
+      lastDrawnProg.current = -1;
     };
     resize();
     window.addEventListener("resize", resize);
 
-    const draw = () => {
-      const w = c.width;
-      const h = c.height;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      ctx.clearRect(0, 0, w, h);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isVisible.current = entry.isIntersecting;
+        if (entry.isIntersecting) {
+          lastDrawnProg.current = -1;
+        }
+      },
+      { rootMargin: "250px 0px 250px 0px" }
+    );
+    observer.observe(st);
 
-      const p = prog.current;
+    const draw = () => {
+      rafId.current = requestAnimationFrame(draw);
+
+      if (!isVisible.current) return;
+
       const ds = dots.current;
-      if (ds.length === 0) {
-        rafId.current = requestAnimationFrame(draw);
+      const p = prog.current;
+      if (ds.length === 0) return;
+
+      // Skip redundant redraws when scroll progress hasn't changed
+      if (lastDrawnProg.current === p && lastDotCount.current === ds.length) {
         return;
       }
+      lastDrawnProg.current = p;
+      lastDotCount.current = ds.length;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = c.width / dpr;
+      const cssH = c.height / dpr;
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const [aS, aE] = PORTRAIT_CFG.assembleRange;
       const [dS, dE] = PORTRAIT_CFG.dissolveRange;
-      const scale = (w / dpr) / 1440;
+      const invAssemble = 1 / (aE - aS);
+      const invDissolve = 1 / (dE - dS);
+      const scale = cssW / 1440;
+      const baseSize = PORTRAIT_CFG.dotRadius * scale * 2;
 
       for (let i = 0; i < ds.length; i++) {
         const d = ds[i];
-        const rawT = clamp01((p - aS - d.d) / (aE - aS));
+        const rawT = clamp01((p - aS - d.d) * invAssemble);
         const t = ease3(rawT);
-        const diss = clamp01((p - dS) / (dE - dS));
-        const alpha = Math.min(1, rawT * 2.6) * (1 - diss);
-        if (alpha < 0.01) continue;
+        const diss = clamp01((p - dS) * invDissolve);
+        const alpha = (rawT * 2.6 < 1 ? rawT * 2.6 : 1) * (1 - diss);
+        if (alpha < 0.02) continue;
 
-        // Clean linear convergence to EXACT pixel coordinate
-        // ZERO SWIRL and ZERO JITTER ensuring every dot stays 100% within the true border!
         const cx = lerp(d.sx, d.hx, t);
         const cy = lerp(d.sy, d.hy, t);
 
-        const pxX = cx * (w / dpr);
-        const pxY = cy * (h / dpr);
-        const sz = Math.max(1.1, PORTRAIT_CFG.dotRadius * scale * (0.8 + t * 0.4));
+        const pxX = cx * cssW;
+        const pxY = cy * cssH;
+        const sz = Math.max(1.8, baseSize * (0.8 + t * 0.4));
+        const half = sz * 0.5;
 
-        ctx.save();
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const blendR = (56 + (d.r - 56) * t) | 0;
+        const blendG = (189 + (d.g - 189) * t) | 0;
+        const blendB = (248 + (d.b - 248) * t) | 0;
+
         ctx.globalAlpha = alpha;
-
-        // In flight: cyber cyan energy glow; as it locks into the body: EXACT image pixel colors!
-        const blendR = Math.round(lerp(56, d.r, t));
-        const blendG = Math.round(lerp(189, d.g, t));
-        const blendB = Math.round(lerp(248, d.b, t));
-
         ctx.fillStyle = `rgb(${blendR},${blendG},${blendB})`;
-        if (t < 0.85) {
-          ctx.shadowColor = "rgba(56, 189, 248, 0.4)";
-          ctx.shadowBlur = sz * 1.5 * (1 - t);
-        }
-
-        ctx.beginPath();
-        ctx.arc(pxX, pxY, sz, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        ctx.fillRect(pxX - half, pxY - half, sz, sz);
       }
-
-      rafId.current = requestAnimationFrame(draw);
+      ctx.globalAlpha = 1;
     };
 
     rafId.current = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(rafId.current);
+      observer.disconnect();
       window.removeEventListener("resize", resize);
     };
   }, [reduced]);
@@ -256,7 +273,7 @@ export default function ParticlePortrait() {
         trigger: st,
         start: "top top",
         end: "bottom bottom",
-        scrub: 0.6,
+        scrub: true,
         onUpdate(self) {
           const p = self.progress;
           prog.current = p;
