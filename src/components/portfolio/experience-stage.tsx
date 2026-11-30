@@ -241,7 +241,7 @@ function HeroCopy({
         Hi, I&apos;m Shlok
       </p>
 
-      <h1 className="hero-title">
+      <h1 className="hero-title" data-kinetic>
         <span className="hero-title-line">
           <span className="hero-word">Software</span>{" "}
           <span className="hero-word">Engineer</span>
@@ -822,7 +822,7 @@ export default function ExperienceStage() {
             {aboutPanels.map((panel) => (
               <article className="hero-panel" key={panel.title}>
                 <span className="hero-panel-index">{panel.label}</span>
-                <h3>{panel.title}</h3>
+                <h3 data-kinetic>{panel.title}</h3>
                 <p>{panel.body}</p>
                 <div className="chip-row">
                   {panel.chips.map((chip) => (
@@ -840,7 +840,7 @@ export default function ExperienceStage() {
           <p className="section-kicker">
             THE NEXT CHAPTER
           </p>
-          <h2 className="hero-career-title">
+          <h2 className="hero-career-title" data-kinetic>
             MY CAREER
             <br />
             &amp; EXPERIENCE

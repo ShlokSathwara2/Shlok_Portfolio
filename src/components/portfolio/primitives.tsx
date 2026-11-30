@@ -71,7 +71,9 @@ export function SectionHeading({
         <span className="section-index">{index}</span>
         <span>{label}</span>
       </p>
-      <h2 className="display">{children}</h2>
+      <h2 className="display" data-kinetic>
+        {children}
+      </h2>
     </header>
   );
 }

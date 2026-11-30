@@ -79,7 +79,7 @@ export default function TestimonialsSection() {
                     {testimonial.initials}
                   </span>
                   <div>
-                    <strong>{testimonial.name}</strong>
+                    <strong data-kinetic>{testimonial.name}</strong>
                     <span>{testimonial.role}</span>
                   </div>
                 </div>

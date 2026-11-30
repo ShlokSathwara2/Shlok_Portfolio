@@ -307,7 +307,7 @@ export default function WelcomeIntro() {
             transition={{ duration: 1.1, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
             className="relative mb-6"
           >
-            <h1 className="font-[family-name:var(--font-space-grotesk)] text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-black text-white leading-[0.92] tracking-[-0.04em] select-none">
+            <h1 className="font-[family-name:var(--font-space-grotesk)] text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-black text-white leading-[0.92] tracking-[-0.04em] select-none" data-kinetic>
               Shlok{" "}
               <span className="relative inline-block text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-200 to-indigo-300 drop-shadow-[0_0_40px_rgba(56,189,248,0.45)]">
                 Sathwara

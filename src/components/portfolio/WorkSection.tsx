@@ -138,7 +138,7 @@ export default function WorkSection() {
               <span className="section-index">05</span>
               SELECTED WORK
             </p>
-            <h2 className="display" id="projects-title">
+            <h2 className="display" id="projects-title" data-kinetic>
               MY WORK
             </h2>
           </div>

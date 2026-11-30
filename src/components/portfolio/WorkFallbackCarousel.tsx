@@ -118,7 +118,7 @@ export default function WorkFallbackCarousel({
                       {project.stack[0]}
                     </span>
                   </div>
-                  <h3>{project.title}</h3>
+                  <h3 data-kinetic>{project.title}</h3>
                   <p>{project.description}</p>
                   <div className="chip-row work-lite-chips">
                     {project.stack.map((tech) => (

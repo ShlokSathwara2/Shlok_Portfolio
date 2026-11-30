@@ -279,7 +279,7 @@ export default function SkillsSection() {
                 <span className="skill-group-icon">
                   <SkillGroupIcon icon={group.icon} />
                 </span>
-                <h3>{group.title}</h3>
+                <h3 data-kinetic>{group.title}</h3>
               </div>
               <div className="chip-row">
                 {group.skills.map((skill) => (

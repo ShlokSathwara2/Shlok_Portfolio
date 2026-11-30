@@ -100,7 +100,7 @@ export function AboutSection() {
             <div className="about-stats" data-reveal>
               {heroStats.map((stat) => (
                 <div className="about-stat" key={stat.label}>
-                  <strong>{stat.value}</strong>
+                  <strong data-kinetic>{stat.value}</strong>
                   <span>{stat.label}</span>
                 </div>
               ))}
@@ -109,7 +109,7 @@ export function AboutSection() {
             <div className="about-oracle" data-reveal>
               <BadgeCheck aria-hidden />
               <span>
-                <strong>Oracle APEX Cloud Developer</strong> certified · 2025–2027
+                <strong data-kinetic>Oracle APEX Cloud Developer</strong> certified · 2025–2027
               </span>
             </div>
           </div>
@@ -120,7 +120,7 @@ export function AboutSection() {
             <article className="about-panel" data-reveal key={panel.title}>
               <div className="about-panel-head">
                 <span className="about-panel-index">{panel.label}</span>
-                <h3>{panel.title}</h3>
+                <h3 data-kinetic>{panel.title}</h3>
               </div>
               <p>{panel.body}</p>
               <div className="chip-row">
@@ -209,8 +209,8 @@ export function ExperienceSection() {
               <div className="timeline-card">
                 <div className="timeline-card-head">
                   <div>
-                    <h3>{item.role}</h3>
-                    <p>{item.company}</p>
+                    <h3 data-kinetic>{item.role}</h3>
+                    <p data-kinetic>{item.company}</p>
                   </div>
                   <span className="timeline-meta">{item.meta}</span>
                 </div>
@@ -269,7 +269,7 @@ export function ResearchSection() {
               <BadgeCheck aria-hidden />
               Accepted · ICICCS 2026
             </span>
-            <h3>{research.title}</h3>
+            <h3 data-kinetic>{research.title}</h3>
             <p className="research-conference">{research.conference}</p>
             <RichText
               text={research.description}
@@ -316,7 +316,7 @@ export function ResearchSection() {
           <div className="research-visual" aria-hidden>
             <span className="research-grid" />
             <span className="research-orb" />
-            <div className="research-big-number">
+            <div className="research-big-number" data-kinetic>
               98<span>%</span>
             </div>
             <p>accuracy</p>
@@ -349,7 +349,7 @@ export function BuildingSection() {
             <span className="section-index">04</span>
             CURRENTLY BUILDING
           </p>
-          <h2 className="display">SHIPPING IN PUBLIC</h2>
+          <h2 className="display" data-kinetic>SHIPPING IN PUBLIC</h2>
           <p>
             Three products in the workshop right now. Each one starts with a
             real annoyance and ends with a tool I actually use.
@@ -371,7 +371,7 @@ export function BuildingSection() {
                 </span>
                 <span className="building-index">0{index + 1}</span>
               </div>
-              <h3>{item.title}</h3>
+              <h3 data-kinetic>{item.title}</h3>
               <p>{item.description}</p>
               <div className="building-features">
                 {item.features.map((feature) => (
@@ -417,11 +417,11 @@ export function EducationSection() {
                 </span>
                 <span className="education-period">{item.period}</span>
               </div>
-              <h3>{item.school}</h3>
+              <h3 data-kinetic>{item.school}</h3>
               <p className="education-degree">{item.degree}</p>
               {item.cgpa ? (
                 <div className="education-cgpa">
-                  <strong>{item.cgpa}</strong>
+                  <strong data-kinetic>{item.cgpa}</strong>
                   <span>CGPA</span>
                 </div>
               ) : null}
@@ -458,7 +458,7 @@ export function CertificationsSection() {
                 </span>
                 <span className="cert-issuer">{cert.issuer}</span>
               </div>
-              <h3>{cert.title}</h3>
+              <h3 data-kinetic>{cert.title}</h3>
               <span className="cert-date">{cert.date}</span>
               <span className="cert-link">
                 View PDF
@@ -501,7 +501,7 @@ export function HonorsSection() {
                 <HonorIcon icon={honor.icon} />
               </span>
               <span className="honor-copy">
-                <strong>{honor.title}</strong>
+                <strong data-kinetic>{honor.title}</strong>
                 <span>{honor.detail}</span>
               </span>
               <span className="honor-link">
@@ -550,7 +550,7 @@ export function AchievementsSection() {
                 </span>
                 <span className="achievement-date">{item.date}</span>
               </div>
-              <h3>{item.title}</h3>
+              <h3 data-kinetic>{item.title}</h3>
               <p>{item.issuer}</p>
               <span className="achievement-link">
                 View PDF
@@ -573,7 +573,7 @@ export function ContactSection() {
             <span className="section-index">12</span>
             CONTACT
           </p>
-          <h2 className="contact-title">
+          <h2 className="contact-title" data-kinetic>
             LET&apos;S
             <br />
             <span>TALK.</span>
@@ -588,7 +588,7 @@ export function ContactSection() {
             data-reveal
           >
             <span>Email me</span>
-            <strong>{contact.email}</strong>
+            <strong data-kinetic>{contact.email}</strong>
             <ArrowUpRight aria-hidden />
           </a>
 
