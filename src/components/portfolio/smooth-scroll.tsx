@@ -14,12 +14,17 @@ export default function SmoothScroll() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({
+      ignoreMobileResize: true,
+      autoRefreshEvents: "visibilitychange,DOMContentLoaded,load",
+    });
 
     const lenis = new Lenis({
-      duration: 1.05,
+      lerp: 0.14,
       smoothWheel: true,
+      wheelMultiplier: 1.0,
       syncTouch: false,
-      touchMultiplier: 1.35,
+      touchMultiplier: 1.25,
     });
 
     lenis.on("scroll", ScrollTrigger.update);
@@ -28,7 +33,8 @@ export default function SmoothScroll() {
       lenis.raf(time * 1000);
     };
     gsap.ticker.add(raf);
-    gsap.ticker.lagSmoothing(0);
+    gsap.ticker.fps(-1);
+    gsap.ticker.lagSmoothing(500, 33);
 
     const onClick = (event: MouseEvent) => {
       const target = event.target as Element | null;

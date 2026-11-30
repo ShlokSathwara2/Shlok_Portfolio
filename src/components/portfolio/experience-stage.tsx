@@ -511,7 +511,7 @@ export default function ExperienceStage() {
           trigger: stage,
           start: "top top",
           end: "bottom bottom",
-          scrub: 0.8,
+          scrub: 0.12,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
             progressRef.current = self.progress;

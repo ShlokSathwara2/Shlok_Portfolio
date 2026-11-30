@@ -6029,6 +6029,9 @@ html.lenis body {
   justify-content: center;
   background: transparent;
   touch-action: pan-y;
+  will-change: transform;
+  transform: translateZ(0);
+  contain: layout style;
   --work-progress: 0;
 }
 
@@ -6037,6 +6040,8 @@ html.lenis body {
   inset: -8%;
   z-index: 0;
   pointer-events: none;
+  will-change: transform;
+  transform: translateZ(0);
   background:
     radial-gradient(ellipse 50% 60% at 60% 46%, rgba(124, 58, 237, 0.2), transparent 72%),
     radial-gradient(ellipse 38% 46% at 55% 54%, rgba(34, 211, 238, 0.1), transparent 74%),

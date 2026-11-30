@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import Centerpiece from "./Centerpiece";
@@ -639,7 +639,7 @@ function SceneContents({
 
 /* ── Canvas wrapper ─────────────────────────────────────────────────────── */
 
-export default function WorkScene({
+const WorkScene = memo(function WorkScene({
   projects,
   activeIndex,
   targetProgressRef,
@@ -711,4 +711,6 @@ export default function WorkScene({
       </Canvas>
     </div>
   );
-}
+});
+
+export default WorkScene;
