@@ -306,6 +306,34 @@ export default function ParticlePortrait() {
     return () => ctx.revert();
   }, [reduced]);
 
+  /* ── Kinetic letter reveal when the background word morphs ── */
+  useEffect(() => {
+    if (reduced) return;
+    const tx = textRef.current;
+    if (!tx) return;
+    const letters = tx.querySelectorAll<HTMLElement>("[data-kletter]");
+    letters.forEach((el, idx) => {
+      el.animate(
+        [
+          {
+            opacity: 0,
+            transform: "translate3d(0, 28px, 0) scale(0.86)",
+          },
+          {
+            opacity: 1,
+            transform: "translate3d(0, 0, 0) scale(1)",
+          },
+        ],
+        {
+          duration: 340,
+          delay: idx * 22,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "both",
+        }
+      );
+    });
+  }, [currentWord, reduced]);
+
   if (reduced) {
     return (
       <section
@@ -344,9 +372,21 @@ export default function ParticlePortrait() {
       aria-label="Developer title and portrait reveal"
     >
       <div className="particle-portrait-sticky">
-        {/* Morphing Giant Word */}
+        {/* Morphing Giant Word with Kinetic Letters */}
         <h2 ref={textRef} className="particle-portrait-word" aria-hidden>
-          {currentWord}
+          {currentWord.split("").map((ch, idx) => (
+            <span
+              key={`${currentWord}-${idx}`}
+              data-kletter
+              style={{
+                display: "inline-block",
+                whiteSpace: ch === " " ? "pre" : undefined,
+                willChange: "transform, opacity",
+              }}
+            >
+              {ch}
+            </span>
+          ))}
         </h2>
 
         {/* Precision Pixel Particles Canvas */}

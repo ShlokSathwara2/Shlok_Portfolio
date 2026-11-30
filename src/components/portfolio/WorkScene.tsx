@@ -220,6 +220,7 @@ function useWorkTextures(projects: ProjectItem[], isMobile: boolean) {
 type CameraRigProps = {
   targetProgressRef: React.RefObject<number>;
   viewAngleRef: React.RefObject<number>;
+  scrollVelRef: React.RefObject<number>;
   sceneOffset: number;
   isMobile: boolean;
   reducedMotion: boolean;
@@ -228,6 +229,7 @@ type CameraRigProps = {
 function CameraRig({
   targetProgressRef,
   viewAngleRef,
+  scrollVelRef,
   sceneOffset,
   isMobile,
   reducedMotion,
@@ -251,8 +253,16 @@ function CameraRig({
     const dt = Math.min(delta, 0.05);
     const target = Math.min(1, Math.max(0, targetProgressRef.current));
     const smoothing = reducedMotion ? 16 : WORK_TUNING.rotationSmoothing;
-    smoothRef.current +=
-      (target - smoothRef.current) * Math.min(1, dt * smoothing);
+    const rawVel = target - smoothRef.current;
+    scrollVelRef.current = reducedMotion
+      ? 0
+      : THREE.MathUtils.damp(
+          scrollVelRef.current,
+          THREE.MathUtils.clamp(rawVel * 8, -1, 1),
+          6,
+          dt
+        );
+    smoothRef.current += rawVel * Math.min(1, dt * smoothing);
 
     const p = smoothRef.current;
     const time = state.clock.elapsedTime;
@@ -505,6 +515,7 @@ function SceneContents({
 }: WorkSceneProps) {
   const { gl } = useThree();
   const viewAngleRef = useRef(0);
+  const scrollVelRef = useRef(0);
   const pointerRef = useRef({ x: 0, y: 0, active: false });
   const sceneOffset = isDesktop ? WORK_TUNING.sceneOffsetDesktop : 0;
 
@@ -574,6 +585,7 @@ function SceneContents({
       <CameraRig
         targetProgressRef={targetProgressRef}
         viewAngleRef={viewAngleRef}
+        scrollVelRef={scrollVelRef}
         sceneOffset={sceneOffset}
         isMobile={isMobile}
         reducedMotion={reducedMotion}
@@ -590,6 +602,7 @@ function SceneContents({
               : WORK_TUNING.waterfallParticlesDesktop
           }
           pointerRef={pointerRef}
+          scrollVelRef={scrollVelRef}
         />
 
         <ParticleCloud
@@ -620,6 +633,7 @@ function SceneContents({
               cardHeight={cardHeight}
               baseAngle={(index / projects.length) * Math.PI * 2}
               viewAngleRef={viewAngleRef}
+              scrollVelRef={scrollVelRef}
               isActive={index === activeIndex}
               reducedMotion={reducedMotion}
               glitchMs={WORK_TUNING.glitchDurationMs}

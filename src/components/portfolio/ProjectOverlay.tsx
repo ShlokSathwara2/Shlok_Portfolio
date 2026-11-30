@@ -74,19 +74,55 @@ export default function ProjectOverlay({
               className="work-overlay-title"
               data-glitch={reducedMotion ? "false" : "true"}
             >
-              {project.title}
+              {reducedMotion
+                ? project.title
+                : project.title.split("").map((ch, idx) => (
+                    <motion.span
+                      key={`${project.title}-${idx}`}
+                      initial={{ opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.28,
+                        delay: Math.min(idx * 0.016, 0.24),
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      style={{
+                        display: "inline-block",
+                        whiteSpace: ch === " " ? "pre" : undefined,
+                      }}
+                    >
+                      {ch}
+                    </motion.span>
+                  ))}
             </h3>
-            <p className="work-overlay-desc">{project.description}</p>
+            <motion.p
+              className="work-overlay-desc"
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.26, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {project.description}
+            </motion.p>
 
-            <div className="chip-row work-overlay-chips">
+            <motion.div
+              className="chip-row work-overlay-chips"
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.26, delay: 0.11, ease: [0.22, 1, 0.36, 1] }}
+            >
               {project.stack.map((tech) => (
                 <span className="chip" key={tech}>
                   {tech}
                 </span>
               ))}
-            </div>
+            </motion.div>
 
-            <div className="project-links work-overlay-links">
+            <motion.div
+              className="project-links work-overlay-links"
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.26, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            >
               {project.link ? (
                 <a
                   href={project.link}
@@ -126,7 +162,7 @@ export default function ProjectOverlay({
                   <ArrowUpRight aria-hidden />
                 </button>
               ) : null}
-            </div>
+            </motion.div>
           </motion.div>
         </AnimatePresence>
 

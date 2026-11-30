@@ -183,6 +183,7 @@ export function Character({
   const rightPupilRef = useRef<THREE.Mesh>(null);
   const leftHandRef = useRef<THREE.Group>(null);
   const rightHandRef = useRef<THREE.Group>(null);
+  const keyMatRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
 
   const curls = useMemo(() => {
     const items: { position: [number, number, number]; radius: number }[] = [];
@@ -331,6 +332,14 @@ export function Character({
     if (rightHandRef.current) {
       rightHandRef.current.position.y = 0.715 - tap;
       rightHandRef.current.rotation.x = 0.06 - tap * 0.9;
+    }
+
+    // Subtle keycap backlight ripple wave while typing
+    for (let r = 0; r < 5; r += 1) {
+      const mat = keyMatRefs.current[r];
+      if (!mat) continue;
+      const wave = 0.5 + 0.5 * Math.sin(time * 3.8 - r * 0.75);
+      mat.emissiveIntensity = reducedMotion ? 0.22 : 0.16 + wave * (0.12 + typing * 0.28);
     }
   });
 
@@ -826,6 +835,9 @@ export function Character({
           <mesh key={rowIdx} position={[0, 0.026, z]}>
             <boxGeometry args={[0.53, 0.004, 0.032]} />
             <meshStandardMaterial
+              ref={(el) => {
+                keyMatRefs.current[rowIdx] = el;
+              }}
               color="#171d28"
               roughness={0.45}
               metalness={0.2}
@@ -894,6 +906,7 @@ export function Character({
         <cylinderGeometry args={[0.07, 0.06, 0.16, 14]} />
         <meshStandardMaterial color="#f1ede5" roughness={0.7} />
       </mesh>
+      <CoffeeSteam position={[0.72, 0.80, 0.42]} reducedMotion={reducedMotion} />
       <mesh position={[-0.78, 0.74, 0.4]}>
         <cylinderGeometry args={[0.07, 0.08, 0.12, 14]} />
         <meshStandardMaterial color="#b07a52" roughness={0.8} />
@@ -906,8 +919,60 @@ export function Character({
   );
 }
 
+function CoffeeSteam({
+  position,
+  reducedMotion,
+}: {
+  position: [number, number, number];
+  reducedMotion: boolean;
+}) {
+  const meshRefs = useRef<(THREE.Mesh | null)[]>([]);
+
+  useFrame((state) => {
+    if (reducedMotion) return;
+    const t = state.clock.elapsedTime;
+    for (let i = 0; i < 5; i += 1) {
+      const m = meshRefs.current[i];
+      if (!m) continue;
+      const cycle = ((t * 0.36 + i * 0.2) % 1);
+      m.position.y = cycle * 0.22;
+      m.position.x = Math.sin(t * 1.4 + i * 1.7) * 0.018 * cycle;
+      m.position.z = Math.cos(t * 1.1 + i * 2.1) * 0.012 * cycle;
+      const s = 0.012 + cycle * 0.022;
+      m.scale.setScalar(s);
+      const mat = m.material as THREE.MeshBasicMaterial;
+      mat.opacity = Math.sin(cycle * Math.PI) * 0.16;
+    }
+  });
+
+  if (reducedMotion) return null;
+
+  return (
+    <group position={position}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <mesh
+          key={i}
+          ref={(el) => {
+            meshRefs.current[i] = el;
+          }}
+        >
+          <sphereGeometry args={[1, 8, 8]} />
+          <meshBasicMaterial
+            color="#e2e8f0"
+            transparent
+            opacity={0.1}
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function InteractiveIdeScreen() {
   const screenMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const hoveredRef = useRef(false);
+  const powerRef = useRef(0);
   const tabRef = useRef<0 | 1>(0);
   const charIndexRef = useRef(9999);
   const lastUpdateRef = useRef(0);
@@ -1345,8 +1410,20 @@ function InteractiveIdeScreen() {
     };
   }, [texture]);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     if (!canvas || !texture) return;
+
+    const dt = Math.min(delta, 0.05);
+    powerRef.current = Math.min(1, powerRef.current + dt * 1.15);
+    if (screenMatRef.current) {
+      const targetIntensity = powerRef.current * (hoveredRef.current ? 1.45 : 1.2);
+      screenMatRef.current.emissiveIntensity = THREE.MathUtils.damp(
+        screenMatRef.current.emissiveIntensity,
+        targetIntensity,
+        8,
+        dt
+      );
+    }
 
     const now = state.clock.elapsedTime;
     if (now - lastUpdateRef.current < 0.08) return;
@@ -1357,6 +1434,16 @@ function InteractiveIdeScreen() {
 
     const activeTab = tabRef.current;
     drawScreen(ctx, charIndexRef.current, activeTab, now);
+
+    if (hoveredRef.current) {
+      const scanY = ((now * 320) % 1280);
+      const scanGrad = ctx.createLinearGradient(0, scanY - 40, 0, scanY + 40);
+      scanGrad.addColorStop(0, "rgba(56, 189, 248, 0)");
+      scanGrad.addColorStop(0.5, "rgba(56, 189, 248, 0.11)");
+      scanGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = scanGrad;
+      ctx.fillRect(0, scanY - 40, 2048, 80);
+    }
 
     if (flashRef.current > 0) {
       ctx.fillStyle = `rgba(255, 255, 255, ${flashRef.current * 0.12})`;
@@ -1377,7 +1464,19 @@ function InteractiveIdeScreen() {
   };
 
   return (
-    <group position={[0, 0.20, 0]} onClick={handleClick}>
+    <group
+      position={[0, 0.20, 0]}
+      onClick={handleClick}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        hoveredRef.current = true;
+        document.body.style.cursor = "pointer";
+      }}
+      onPointerOut={() => {
+        hoveredRef.current = false;
+        document.body.style.cursor = "";
+      }}
+    >
       {/* Piano-black glass bezel */}
       <mesh position={[0, 0, -0.0065]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[0.645, 0.388]} />

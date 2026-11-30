@@ -43,7 +43,8 @@ function CameraRig({
   mobile?: boolean;
 }) {
   const { camera } = useThree();
-  const targetPosition = useMemo(() => new THREE.Vector3(), []);
+  const targetPositionRef = useRef(new THREE.Vector3());
+  const targetPosition = targetPositionRef.current;
   const targetLook = useMemo(() => new THREE.Vector3(), []);
   const heroPose = mobile ? TIMELINE.camera.mobileHero : TIMELINE.camera.hero;
   const deskPose = mobile ? TIMELINE.camera.mobileDesk : TIMELINE.camera.desk;
@@ -51,9 +52,16 @@ function CameraRig({
     ? TIMELINE.camera.mobileCareer
     : TIMELINE.camera.career;
   const currentLook = useRef(new THREE.Vector3(...heroPose.target));
+  const introElapsedRef = useRef(0);
 
   useFrame((_, delta) => {
     if (reducedMotion) return;
+
+    const dt = Math.min(delta, 0.05);
+    introElapsedRef.current = Math.min(1.4, introElapsedRef.current + dt);
+    const introP = introElapsedRef.current / 1.4;
+    const introEase = 1 - Math.pow(1 - introP, 3);
+    const introOffset = 1 - introEase;
 
     const progress = progressRef.current;
 
@@ -110,6 +118,13 @@ function CameraRig({
       targetPosition.set(0, 0.88, 0.38);
       targetLook.set(0, 0.88, 1.5);
     }
+
+    // Subtle intro camera swoop on initial mount
+    targetPositionRef.current.set(
+      targetPositionRef.current.x + introOffset * 0.65,
+      targetPositionRef.current.y + introOffset * 0.35,
+      targetPositionRef.current.z + introOffset * 0.9
+    );
 
     const lambda = 1 - Math.exp(-6 * Math.min(delta, 0.05));
     camera.position.lerp(targetPosition, lambda);

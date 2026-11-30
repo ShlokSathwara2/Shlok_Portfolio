@@ -10,6 +10,7 @@ type CenterpieceProps = {
   isMobile: boolean;
   waterfallParticleCount: number;
   pointerRef: React.RefObject<{ x: number; y: number; active: boolean }>;
+  scrollVelRef?: React.RefObject<number>;
 };
 
 /* ── Helpers ────────────────────────────────────────────────────────────── */
@@ -333,6 +334,7 @@ export default function Centerpiece({
   isMobile,
   waterfallParticleCount,
   pointerRef,
+  scrollVelRef,
 }: CenterpieceProps) {
   const { gl, camera } = useThree();
   const groupRef = useRef<THREE.Group>(null);
@@ -344,6 +346,7 @@ export default function Centerpiece({
   const ring2Ref = useRef<THREE.Mesh>(null);
   const pulseRef = useRef(0);
   const hoverRef = useRef(0);
+  const scrollPhaseRef = useRef(0);
   const splashTriggeredRef = useRef(false);
   const splashStartRef = useRef<number | null>(null);
   const projectedRef = useRef(new THREE.Vector3());
@@ -416,26 +419,32 @@ export default function Centerpiece({
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     const t = state.clock.elapsedTime;
+    const scrollVel = reducedMotion ? 0 : Math.abs(scrollVelRef?.current ?? 0);
+    scrollPhaseRef.current += dt * scrollVel * 1.9;
+    const wt = t + scrollPhaseRef.current;
 
-    // Core rotation — exactly like demo
+    // Core rotation + scroll-velocity warp
     if (coreRef.current) {
-      coreRef.current.rotation.set(t * 0.17 * K, t * 0.3 * K, 0);
+      coreRef.current.rotation.set(wt * 0.17 * K, wt * 0.3 * K, 0);
     }
 
-    // Wireframe cage rotations — exactly like demo
+    // Wireframe cage rotations
     if (cage1Ref.current) {
-      cage1Ref.current.rotation.set(-t * 0.1 * K, t * 0.14 * K, 0);
+      cage1Ref.current.rotation.set(-wt * 0.1 * K, wt * 0.14 * K, 0);
     }
     if (cage2Ref.current) {
-      cage2Ref.current.rotation.set(t * 0.2 * K, -t * 0.12 * K, t * 0.07);
+      cage2Ref.current.rotation.set(wt * 0.2 * K, -wt * 0.12 * K, wt * 0.07);
     }
 
-    // Ring rotations — exactly like demo
+    // Ring rotations + active card pulse & scroll-velocity warp scale
+    const ringScale = 1 + scrollVel * 0.08 + pulseRef.current * 0.06;
     if (ring1Ref.current) {
-      ring1Ref.current.rotation.set(t * 0.25 * K, 0, t * 0.1);
+      ring1Ref.current.rotation.set(wt * 0.25 * K, 0, wt * 0.1);
+      ring1Ref.current.scale.setScalar(ringScale);
     }
     if (ring2Ref.current) {
-      ring2Ref.current.rotation.set(1.2, t * 0.2 * K, -t * 0.15);
+      ring2Ref.current.rotation.set(1.2, wt * 0.2 * K, -wt * 0.15);
+      ring2Ref.current.scale.setScalar(1 + scrollVel * 0.05 + pulseRef.current * 0.04);
     }
 
     // Core shader time

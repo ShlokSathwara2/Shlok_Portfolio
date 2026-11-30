@@ -15,6 +15,7 @@ type ProjectCard3DProps = {
   cardHeight: number;
   baseAngle: number;
   viewAngleRef: React.RefObject<number>;
+  scrollVelRef?: React.RefObject<number>;
   suppressClickRef: React.RefObject<boolean>;
   isActive: boolean;
   reducedMotion: boolean;
@@ -165,6 +166,7 @@ export default function ProjectCard3D({
   cardHeight,
   baseAngle,
   viewAngleRef,
+  scrollVelRef,
   suppressClickRef,
   isActive,
   reducedMotion,
@@ -271,11 +273,13 @@ export default function ProjectCard3D({
       cardY +
       bankOffset +
       (reducedMotion ? 0 : Math.sin(time * 0.7 + index * 1.3) * 0.02);
-    group.rotation.x = -0.12 + (1 - depth) * 0.12;
+    const scrollVel = reducedMotion ? 0 : (scrollVelRef?.current ?? 0);
+    group.rotation.x = -0.12 + (1 - depth) * 0.12 + Math.abs(scrollVel) * 0.08;
     group.rotation.y = baseAngle + (1 - depth) * 0.1;
     group.rotation.z =
       Math.sin(deltaAngle) * bank * 0.16 +
-      Math.sin(index * 2.1) * 0.012;
+      Math.sin(index * 2.1) * 0.012 +
+      scrollVel * 0.14;
 
     glitchRef.current = Math.max(0, glitchRef.current - dt * 2.2);
 
