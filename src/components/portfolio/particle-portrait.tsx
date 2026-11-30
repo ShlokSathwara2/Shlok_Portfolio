@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -20,6 +21,23 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
    ═══════════════════════════════════════════════════════════════════════════ */
 
 export const WORDS = ["DEVELOPER", "ENGINEER", "CREATOR", "AI ARCHITECT"] as const;
+const SCRAMBLE_GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*";
+
+function scrambleWord(target: string, decodeProgress: number, tickSeed: number) {
+  if (decodeProgress >= 1) return target;
+  const locked = Math.floor(clamp01(decodeProgress) * target.length);
+  let out = "";
+  for (let i = 0; i < target.length; i += 1) {
+    const ch = target[i];
+    if (ch === " " || i < locked) {
+      out += ch;
+    } else {
+      const idx = Math.abs(Math.floor(tickSeed * 17 + i * 31)) % SCRAMBLE_GLYPHS.length;
+      out += SCRAMBLE_GLYPHS[idx];
+    }
+  }
+  return out;
+}
 
 export const PORTRAIT_CFG = {
   stageHeightVh: 320,
@@ -60,6 +78,7 @@ export default function ParticlePortrait() {
   const lastDotCount = useRef(0);
   const isVisible = useRef(true);
   const rafId = useRef(0);
+  const scrambleTextRef = useRef("DEVELOPER");
   const [currentWord, setCurrentWord] = useState<string>("DEVELOPER");
   const [portraitBox, setPortraitBox] = useState({
     left: 32,
@@ -172,7 +191,7 @@ export default function ParticlePortrait() {
     if (!ctx) return;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       c.width = window.innerWidth * dpr;
       c.height = window.innerHeight * dpr;
       c.style.width = window.innerWidth + "px";
@@ -209,21 +228,23 @@ export default function ParticlePortrait() {
       lastDrawnProg.current = p;
       lastDotCount.current = ds.length;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const cssW = c.width / dpr;
       const cssH = c.height / dpr;
 
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, c.width, c.height);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const [aS, aE] = PORTRAIT_CFG.assembleRange;
       const [dS, dE] = PORTRAIT_CFG.dissolveRange;
       const invAssemble = 1 / (aE - aS);
       const invDissolve = 1 / (dE - dS);
       const scale = cssW / 1440;
-      const baseSize = PORTRAIT_CFG.dotRadius * scale * 2;
+      const baseSize = PORTRAIT_CFG.dotRadius * scale * 2 * dpr;
+      const minSize = Math.ceil(1.8 * dpr);
 
+      // Draw in device pixels so every dot lands on crisp, un-anti-aliased
+      // pixels — dramatically cheaper at 120fps than transformed fillRects.
       for (let i = 0; i < ds.length; i++) {
         const d = ds[i];
         const rawT = clamp01((p - aS - d.d) * invAssemble);
@@ -235,10 +256,10 @@ export default function ParticlePortrait() {
         const cx = lerp(d.sx, d.hx, t);
         const cy = lerp(d.sy, d.hy, t);
 
-        const pxX = cx * cssW;
-        const pxY = cy * cssH;
-        const sz = Math.max(1.8, baseSize * (0.8 + t * 0.4));
-        const half = sz * 0.5;
+        const pxX = (cx * cssW * dpr) | 0;
+        const pxY = (cy * cssH * dpr) | 0;
+        const sz = Math.max(minSize, (baseSize * (0.8 + t * 0.4)) | 0);
+        const half = sz >> 1;
 
         const blendR = (56 + (d.r - 56) * t) | 0;
         const blendG = (189 + (d.g - 189) * t) | 0;
@@ -268,6 +289,24 @@ export default function ParticlePortrait() {
     const ph = photoRef.current;
     if (!st || !tx || !ph) return;
 
+    let lastScrambleAt = 0;
+
+    const applyLetterText = (nextText: string) => {
+      const letters = tx.querySelectorAll<HTMLElement>("[data-kletter]");
+      if (letters.length !== nextText.length) {
+        if (tx.textContent !== nextText) tx.textContent = nextText;
+        return;
+      }
+      for (let i = 0; i < letters.length; i += 1) {
+        const node = letters[i].firstChild;
+        if (node) {
+          if (node.nodeValue !== nextText[i]) node.nodeValue = nextText[i];
+        } else {
+          letters[i].textContent = nextText[i];
+        }
+      }
+    };
+
     const ctx = gsap.context(() => {
       ScrollTrigger.create({
         trigger: st,
@@ -279,11 +318,35 @@ export default function ParticlePortrait() {
           prog.current = p;
 
           // Word Cycling: DEVELOPER → ENGINEER → CREATOR → AI ARCHITECT
+          // Each new word scrambles in, then locks letter-by-letter into the
+          // real word as you scroll — driven straight from scroll progress.
           let wordIdx = 0;
-          if (p >= 0.75) wordIdx = 3;
-          else if (p >= 0.5) wordIdx = 2;
-          else if (p >= 0.25) wordIdx = 1;
+          let bandStart = 0;
+          if (p >= 0.75) {
+            wordIdx = 3;
+            bandStart = 0.75;
+          } else if (p >= 0.5) {
+            wordIdx = 2;
+            bandStart = 0.5;
+          } else if (p >= 0.25) {
+            wordIdx = 1;
+            bandStart = 0.25;
+          }
           const nextWord = WORDS[wordIdx];
+          const localP = clamp01((p - bandStart) / 0.25);
+          // The first word is already real; later words decode over the first
+          // 36% of their band, then stay locked on the real text.
+          const decodeT = wordIdx === 0 ? 1 : clamp01(localP / 0.36);
+
+          // Throttle the glyph swap to ~20fps: giant text reflow on every
+          // scroll tick is what made the first pass feel janky.
+          const nowMs = performance.now();
+          if (decodeT >= 1 || nowMs - lastScrambleAt > 45) {
+            lastScrambleAt = nowMs;
+            const nextText = scrambleWord(nextWord, decodeT, nowMs * 0.05);
+            scrambleTextRef.current = nextText;
+            applyLetterText(nextText);
+          }
           setCurrentWord((prev) => (prev === nextWord ? prev : nextWord));
 
           // Color transition: dark charcoal (#20242e) → bright cyber cyan (#38bdf8)
@@ -334,6 +397,22 @@ export default function ParticlePortrait() {
     });
   }, [currentWord, reduced]);
 
+  /* Re-apply the current scramble after React swaps in the next word's
+     letter spans, so the real title never flashes mid-scramble. */
+  useLayoutEffect(() => {
+    if (reduced) return;
+    const tx = textRef.current;
+    if (!tx) return;
+    const letters = tx.querySelectorAll<HTMLElement>("[data-kletter]");
+    const nextText = scrambleTextRef.current;
+    if (letters.length !== nextText.length) return;
+    letters.forEach((span, idx) => {
+      if (span.firstChild && span.firstChild.nodeValue !== nextText[idx]) {
+        span.firstChild.nodeValue = nextText[idx];
+      }
+    });
+  }, [currentWord, reduced]);
+
   if (reduced) {
     return (
       <section
@@ -372,7 +451,7 @@ export default function ParticlePortrait() {
       aria-label="Developer title and portrait reveal"
     >
       <div className="particle-portrait-sticky">
-        {/* Morphing Giant Word with Kinetic Letters */}
+        {/* Morphing Giant Word with Scroll-Driven Scramble-to-Real Kinetic Text */}
         <h2 ref={textRef} className="particle-portrait-word" aria-hidden>
           {currentWord.split("").map((ch, idx) => (
             <span

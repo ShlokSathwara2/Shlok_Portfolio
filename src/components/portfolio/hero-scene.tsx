@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { TIMELINE } from "./timeline";
@@ -225,6 +225,20 @@ function CyberEmbers() {
   );
 }
 
+/* Render one offscreen frame while the hero is out of view so shaders,
+   textures and the WebGL pipeline are already warm on first scroll. */
+function SceneWarmup({ active }: { active: boolean }) {
+  const invalidate = useThree((state) => state.invalidate);
+
+  useEffect(() => {
+    if (active) return;
+    const id = window.setTimeout(() => invalidate(), 180);
+    return () => window.clearTimeout(id);
+  }, [active, invalidate]);
+
+  return null;
+}
+
 function Scene({
   pointerRef,
   progressRef,
@@ -293,7 +307,7 @@ export default function HeroScene({
       <ParkBackdrop />
       <Canvas
         className="hero-canvas"
-        dpr={[1, 1.75]}
+        dpr={[1, 1.5]}
         gl={{
           antialias: true,
           alpha: true,
@@ -305,7 +319,7 @@ export default function HeroScene({
           near: 0.1,
           far: 100,
         }}
-        frameloop={reducedMotion ? "demand" : active ? "always" : "never"}
+        frameloop={reducedMotion ? "demand" : active ? "always" : "demand"}
         onCreated={({ camera, gl }) => {
           camera.lookAt(new THREE.Vector3(...heroPose.target));
           const el = gl.domElement;
@@ -324,6 +338,7 @@ export default function HeroScene({
           reducedMotion={reducedMotion}
           mobile={mobile}
         />
+        <SceneWarmup active={active} />
       </Canvas>
     </div>
   );

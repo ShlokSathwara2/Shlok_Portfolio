@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { ArrowRight } from "lucide-react";
 import { projects, type ProofTarget } from "./projects-data";
@@ -65,7 +65,35 @@ export default function WorkSection() {
   const isDesktop = useMediaQuery("(min-width: 1200px)");
   const reducedMotion = usePrefersReducedMotion();
   const [proof, setProof] = useState<ProofTarget | null>(null);
-  const [fpsFallback, setFpsFallback] = useState(false);
+  const [workReady, setWorkReady] = useState(false);
+
+  useEffect(() => {
+    // Warm the work canvas during idle time instead of during the first scroll.
+    // The timeout is a safety net for browsers without requestIdleCallback.
+    type IdleWindow = Window & {
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout: number }
+      ) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    const idleWindow = window as IdleWindow;
+    let idleId = 0;
+    let timeoutId = 0;
+
+    const warm = () => setWorkReady(true);
+
+    if (idleWindow.requestIdleCallback) {
+      idleId = idleWindow.requestIdleCallback(warm, { timeout: 900 });
+    } else {
+      timeoutId = window.setTimeout(warm, 900);
+    }
+
+    return () => {
+      if (idleId) idleWindow.cancelIdleCallback?.(idleId);
+      if (timeoutId) window.clearTimeout(timeoutId);
+    };
+  }, []);
 
   const deviceFallback = useSyncExternalStore(
     subscribeNoop,
@@ -141,18 +169,20 @@ export default function WorkSection() {
         ) : (
           <>
             <div className="work-canvas-wrap">
-              <WorkScene
-                projects={projects}
-                activeIndex={activeIndex}
-                targetProgressRef={targetProgressRef}
-                suppressClickRef={suppressClickRef}
-                isMobile={isMobile}
-                isDesktop={isDesktop}
-                reducedMotion={reducedMotion}
-                active={isNearViewport}
-                onSelectCard={selectProject}
-                onLowFpsFallback={handleLowFps}
-              />
+              {workReady || isNearViewport ? (
+                <WorkScene
+                  projects={projects}
+                  activeIndex={activeIndex}
+                  targetProgressRef={targetProgressRef}
+                  suppressClickRef={suppressClickRef}
+                  isMobile={isMobile}
+                  isDesktop={isDesktop}
+                  reducedMotion={reducedMotion}
+                  active={isNearViewport}
+                  onSelectCard={selectProject}
+                  onLowFpsFallback={handleLowFps}
+                />
+              ) : null}
             </div>
 
             <ProjectOverlay

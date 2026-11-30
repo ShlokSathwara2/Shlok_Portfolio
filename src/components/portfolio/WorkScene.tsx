@@ -52,7 +52,7 @@ export const WORK_TUNING = {
   waterfallParticlesDesktop: 160,
   waterfallParticlesMobile: 90,
   parallaxStrength: 0.22,
-  dprDesktop: 1.6,
+  dprDesktop: 1.5,
   dprMobile: 1.25,
   lowFpsThreshold: 38,
 } as const;

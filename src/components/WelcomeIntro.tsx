@@ -70,7 +70,46 @@ export default function WelcomeIntro() {
     }));
 
     let time = 0;
-    const render = () => {
+    let visible = true;
+    let lastRenderAt = 0;
+
+    // Pre-rendered glow sprites: same soft particle halo as shadowBlur,
+    // without paying shadow-blur cost on every node every frame.
+    const makeGlow = (hex: string) => {
+      const size = 64;
+      const sprite = document.createElement("canvas");
+      sprite.width = size;
+      sprite.height = size;
+      const g = sprite.getContext("2d");
+      if (!g) return null;
+      const n = parseInt(hex.slice(1), 16);
+      const rgb = `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+      const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      grad.addColorStop(0, `rgba(${rgb},0.9)`);
+      grad.addColorStop(0.35, `rgba(${rgb},0.32)`);
+      grad.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, size, size);
+      return sprite;
+    };
+    const glows = new Map<string, HTMLCanvasElement | null>();
+    particles.forEach((p) => {
+      if (!glows.has(p.color)) glows.set(p.color, makeGlow(p.color));
+    });
+
+    // Reused line buckets (4 depth levels) so all constellation segments
+    // of the same opacity draw in a single batched stroke.
+    const lineBuckets: number[][] = [[], [], [], []];
+    const lineAlphas = [0.045, 0.09, 0.135, 0.17];
+
+    const render = (now = performance.now()) => {
+      if (!visible) return;
+      // Ambient nebula only needs ~60fps; skip alternate frames on 120Hz.
+      if (now - lastRenderAt < 14) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
+      lastRenderAt = now;
       time += 0.016;
 
       // Smooth mouse lerp
@@ -111,6 +150,8 @@ export default function WelcomeIntro() {
       ctx.fillRect(0, 0, width, height);
 
       // 2. Cosmic Quantum Nodes & Constellation Lines
+      for (let b = 0; b < lineBuckets.length; b += 1) lineBuckets[b].length = 0;
+
       for (let i = 0; i < count; i++) {
         const p = particles[i];
         p.x += p.vx + Math.sin(time + p.phase) * 0.15;
@@ -132,39 +173,73 @@ export default function WelcomeIntro() {
           p.y += (dy / dist) * force * 0.6;
         }
 
-        // Draw connections
+        // Queue connections into opacity buckets
         for (let j = i + 1; j < count; j++) {
           const p2 = particles[j];
-          const dist2 = Math.hypot(p.x - p2.x, p.y - p2.y);
+          const ddx = p.x - p2.x;
+          const ddy = p.y - p2.y;
+          const dist2 = Math.sqrt(ddx * ddx + ddy * ddy);
           if (dist2 < 110) {
-            ctx.strokeStyle = `rgba(56, 189, 248, ${0.18 * (1 - dist2 / 110)})`;
-            ctx.lineWidth = 0.8;
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p2.x, p2.y);
-            ctx.stroke();
+            const bucket = Math.min(3, ((1 - dist2 / 110) * 4) | 0);
+            lineBuckets[bucket].push(p.x, p.y, p2.x, p2.y);
           }
         }
-
-        // Draw particle node with additive glow
-        const pulse = 1 + Math.sin(time * 2 + p.phase) * 0.35;
-        ctx.save();
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = p.radius * 3.5;
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = p.alpha * pulse;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius * pulse, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
       }
+
+      ctx.lineWidth = 0.8;
+      for (let b = 0; b < lineBuckets.length; b += 1) {
+        const lines = lineBuckets[b];
+        if (lines.length === 0) continue;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${lineAlphas[b]})`;
+        ctx.beginPath();
+        for (let k = 0; k < lines.length; k += 4) {
+          ctx.moveTo(lines[k], lines[k + 1]);
+          ctx.lineTo(lines[k + 2], lines[k + 3]);
+        }
+        ctx.stroke();
+      }
+
+      // Draw particle nodes with the pre-rendered additive glow
+      for (let i = 0; i < count; i += 1) {
+        const p = particles[i];
+        const pulse = 1 + Math.sin(time * 2 + p.phase) * 0.35;
+        const r = p.radius * pulse;
+        const glow = glows.get(p.color);
+        ctx.globalAlpha = p.alpha * pulse;
+        if (glow) {
+          ctx.drawImage(glow, p.x - r * 4, p.y - r * 4, r * 8, r * 8);
+        }
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
 
       animId = requestAnimationFrame(render);
     };
 
+    // Pause the nebula when the welcome view scrolls away so it doesn't
+    // steal frame budget from the particle portrait's first scroll.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const next = entry.isIntersecting;
+        if (next === visible) return;
+        visible = next;
+        if (visible) {
+          animId = requestAnimationFrame(render);
+        } else {
+          cancelAnimationFrame(animId);
+        }
+      },
+      { rootMargin: "120px 0px 120px 0px" }
+    );
+    observer.observe(canvas);
+
     render();
     return () => {
       cancelAnimationFrame(animId);
+      observer.disconnect();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("mousemove", onPointerMove);
     };

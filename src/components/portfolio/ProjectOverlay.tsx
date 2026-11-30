@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -18,6 +19,50 @@ type ProjectOverlayProps = {
   onSelect: (index: number) => void;
   onOpenProof: (proof: ProofTarget) => void;
 };
+
+const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*";
+
+function ScrambleTitle({
+  text,
+  reducedMotion,
+}: {
+  text: string;
+  reducedMotion: boolean;
+}) {
+  const [display, setDisplay] = useState(text);
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    let frame = 0;
+    const start = performance.now();
+    const duration = 340;
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      if (t >= 1) {
+        setDisplay(text);
+        return;
+      }
+      const locked = Math.floor(t * text.length);
+      let out = "";
+      for (let i = 0; i < text.length; i += 1) {
+        const ch = text[i];
+        if (ch === " " || i < locked) {
+          out += ch;
+        } else {
+          out += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+        }
+      }
+      setDisplay(out);
+      frame = requestAnimationFrame(step);
+    };
+
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [text, reducedMotion]);
+
+  return <>{reducedMotion ? text : display}</>;
+}
 
 export default function ProjectOverlay({
   projects,
@@ -74,26 +119,7 @@ export default function ProjectOverlay({
               className="work-overlay-title"
               data-glitch={reducedMotion ? "false" : "true"}
             >
-              {reducedMotion
-                ? project.title
-                : project.title.split("").map((ch, idx) => (
-                    <motion.span
-                      key={`${project.title}-${idx}`}
-                      initial={{ opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        duration: 0.28,
-                        delay: Math.min(idx * 0.016, 0.24),
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                      style={{
-                        display: "inline-block",
-                        whiteSpace: ch === " " ? "pre" : undefined,
-                      }}
-                    >
-                      {ch}
-                    </motion.span>
-                  ))}
+              <ScrambleTitle text={project.title} reducedMotion={reducedMotion} />
             </h3>
             <motion.p
               className="work-overlay-desc"

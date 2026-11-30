@@ -1390,8 +1390,8 @@ function InteractiveIdeScreen() {
     c.height = 1280;
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
     tex.magFilter = THREE.LinearFilter;
 
     // Draw immediately on frame 0 so it renders instantly without delay
@@ -1425,8 +1425,11 @@ function InteractiveIdeScreen() {
       );
     }
 
+    // Only re-upload the 2K IDE canvas texture when hovered or switching tabs
+    if (!hoveredRef.current && flashRef.current <= 0) return;
+
     const now = state.clock.elapsedTime;
-    if (now - lastUpdateRef.current < 0.08) return;
+    if (now - lastUpdateRef.current < 0.05) return;
     lastUpdateRef.current = now;
 
     const ctx = canvas.getContext("2d");
@@ -1448,7 +1451,11 @@ function InteractiveIdeScreen() {
     if (flashRef.current > 0) {
       ctx.fillStyle = `rgba(255, 255, 255, ${flashRef.current * 0.12})`;
       ctx.fillRect(0, 0, 2048, 1280);
-      flashRef.current -= 0.08;
+      flashRef.current = Math.max(0, flashRef.current - 0.08);
+      if (flashRef.current === 0 && !hoveredRef.current) {
+        // One final clean frame without flash overlay
+        drawScreen(ctx, charIndexRef.current, activeTab, now);
+      }
     }
 
     if (screenMatRef.current?.map) {
