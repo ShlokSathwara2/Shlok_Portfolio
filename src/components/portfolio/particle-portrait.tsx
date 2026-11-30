@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -21,23 +20,6 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
    ═══════════════════════════════════════════════════════════════════════════ */
 
 export const WORDS = ["DEVELOPER", "ENGINEER", "CREATOR", "AI ARCHITECT"] as const;
-const SCRAMBLE_GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*";
-
-function scrambleWord(target: string, decodeProgress: number, tickSeed: number) {
-  if (decodeProgress >= 1) return target;
-  const locked = Math.floor(clamp01(decodeProgress) * target.length);
-  let out = "";
-  for (let i = 0; i < target.length; i += 1) {
-    const ch = target[i];
-    if (ch === " " || i < locked) {
-      out += ch;
-    } else {
-      const idx = Math.abs(Math.floor(tickSeed * 17 + i * 31)) % SCRAMBLE_GLYPHS.length;
-      out += SCRAMBLE_GLYPHS[idx];
-    }
-  }
-  return out;
-}
 
 export const PORTRAIT_CFG = {
   stageHeightVh: 320,
@@ -78,7 +60,6 @@ export default function ParticlePortrait() {
   const lastDotCount = useRef(0);
   const isVisible = useRef(true);
   const rafId = useRef(0);
-  const scrambleTextRef = useRef("DEVELOPER");
   const [currentWord, setCurrentWord] = useState<string>("DEVELOPER");
   const [portraitBox, setPortraitBox] = useState({
     left: 32,
@@ -289,23 +270,11 @@ export default function ParticlePortrait() {
     const ph = photoRef.current;
     if (!st || !tx || !ph) return;
 
-    let lastScrambleAt = 0;
-
-    const applyLetterText = (nextText: string) => {
-      const letters = tx.querySelectorAll<HTMLElement>("[data-kletter]");
-      if (letters.length !== nextText.length) {
-        if (tx.textContent !== nextText) tx.textContent = nextText;
-        return;
-      }
-      for (let i = 0; i < letters.length; i += 1) {
-        const node = letters[i].firstChild;
-        if (node) {
-          if (node.nodeValue !== nextText[i]) node.nodeValue = nextText[i];
-        } else {
-          letters[i].textContent = nextText[i];
-        }
-      }
-    };
+    // Initial RGB state; React re-renders below keep this since the h2 has
+    // no controlled inline style to overwrite it.
+    tx.style.color = "hsl(190, 100%, 64%)";
+    tx.style.textShadow = "0 0 34px hsla(235, 100%, 60%, 0.5)";
+    tx.style.setProperty("-webkit-text-stroke-color", "hsla(190, 100%, 78%, 0.28)");
 
     const ctx = gsap.context(() => {
       ScrollTrigger.create({
@@ -318,45 +287,26 @@ export default function ParticlePortrait() {
           prog.current = p;
 
           // Word Cycling: DEVELOPER → ENGINEER → CREATOR → AI ARCHITECT
-          // Each new word scrambles in, then locks letter-by-letter into the
-          // real word as you scroll — driven straight from scroll progress.
           let wordIdx = 0;
-          let bandStart = 0;
           if (p >= 0.75) {
             wordIdx = 3;
-            bandStart = 0.75;
           } else if (p >= 0.5) {
             wordIdx = 2;
-            bandStart = 0.5;
           } else if (p >= 0.25) {
             wordIdx = 1;
-            bandStart = 0.25;
           }
           const nextWord = WORDS[wordIdx];
-          const localP = clamp01((p - bandStart) / 0.25);
-          // The first word is already real; later words decode over the first
-          // 36% of their band, then stay locked on the real text.
-          const decodeT = wordIdx === 0 ? 1 : clamp01(localP / 0.36);
-
-          // Throttle the glyph swap to ~20fps: giant text reflow on every
-          // scroll tick is what made the first pass feel janky.
-          const nowMs = performance.now();
-          if (decodeT >= 1 || nowMs - lastScrambleAt > 45) {
-            lastScrambleAt = nowMs;
-            const nextText = scrambleWord(nextWord, decodeT, nowMs * 0.05);
-            scrambleTextRef.current = nextText;
-            applyLetterText(nextText);
-          }
           setCurrentWord((prev) => (prev === nextWord ? prev : nextWord));
 
-          // Color transition: dark charcoal (#20242e) → bright cyber cyan (#38bdf8)
-          const cyanT = clamp01((p - 0.12) / 0.5);
-          const cr = Math.round(lerp(32, 56, cyanT));
-          const cg = Math.round(lerp(36, 189, cyanT));
-          const cb = Math.round(lerp(46, 248, cyanT));
-          tx.style.color = `rgb(${cr},${cg},${cb})`;
-          tx.style.textShadow =
-            cyanT > 0.4 ? `0 0 ${Math.round(cyanT * 32)}px rgba(56, 189, 248, 0.45)` : "none";
+          // RGB color cycle: the giant word's hue follows scroll progress.
+          const hue = (190 + p * 360) % 360;
+          const glowHue = (hue + 45) % 360;
+          tx.style.color = `hsl(${hue.toFixed(1)}, 100%, 64%)`;
+          tx.style.textShadow = `0 0 34px hsla(${glowHue.toFixed(1)}, 100%, 60%, 0.5)`;
+          tx.style.setProperty(
+            "-webkit-text-stroke-color",
+            `hsla(${hue.toFixed(1)}, 100%, 78%, 0.28)`
+          );
 
           // Photo opacity ramp: reveals seamlessly at the exact same position
           const [pRStart, pREnd] = PORTRAIT_CFG.photoReveal;
@@ -394,22 +344,6 @@ export default function ParticlePortrait() {
           fill: "both",
         }
       );
-    });
-  }, [currentWord, reduced]);
-
-  /* Re-apply the current scramble after React swaps in the next word's
-     letter spans, so the real title never flashes mid-scramble. */
-  useLayoutEffect(() => {
-    if (reduced) return;
-    const tx = textRef.current;
-    if (!tx) return;
-    const letters = tx.querySelectorAll<HTMLElement>("[data-kletter]");
-    const nextText = scrambleTextRef.current;
-    if (letters.length !== nextText.length) return;
-    letters.forEach((span, idx) => {
-      if (span.firstChild && span.firstChild.nodeValue !== nextText[idx]) {
-        span.firstChild.nodeValue = nextText[idx];
-      }
     });
   }, [currentWord, reduced]);
 
@@ -451,7 +385,7 @@ export default function ParticlePortrait() {
       aria-label="Developer title and portrait reveal"
     >
       <div className="particle-portrait-sticky">
-        {/* Morphing Giant Word with Scroll-Driven Scramble-to-Real Kinetic Text */}
+        {/* Morphing Giant Word with Scroll-Driven RGB Color Shift */}
         <h2 ref={textRef} className="particle-portrait-word" aria-hidden>
           {currentWord.split("").map((ch, idx) => (
             <span

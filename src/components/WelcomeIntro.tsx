@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   motion,
+  useMotionTemplate,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -31,6 +32,13 @@ export default function WelcomeIntro() {
   const scale = useTransform(smooth, [0, 0.98], [1, 0.92]);
   const y = useTransform(smooth, [0, 0.98], [0, -50]);
   const hintOpacity = useTransform(smooth, [0, 0.18], [1, 0]);
+
+  // RGB scroll color cycle: name + gradient both shift hue as you scroll.
+  const hue = useTransform(smooth, [0, 1], [190, 550]);
+  const nameColor = useMotionTemplate`hsl(${hue}, 100%, 72%)`;
+  const nameGlow = useMotionTemplate`0 0 42px hsla(${hue}, 100%, 62%, 0.38)`;
+  const gradientHue = useTransform(smooth, [0, 1], [0, 360]);
+  const gradientFilter = useMotionTemplate`hue-rotate(${gradientHue}deg) drop-shadow(0 0 32px hsla(${hue}, 95%, 62%, 0.4))`;
 
   // Next-Level Visuals: Interactive Cosmic Cyber Nebula Canvas
   useEffect(() => {
@@ -307,16 +315,22 @@ export default function WelcomeIntro() {
             transition={{ duration: 1.1, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
             className="relative mb-6"
           >
-            <h1 className="font-[family-name:var(--font-space-grotesk)] text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-black text-white leading-[0.92] tracking-[-0.04em] select-none" data-kinetic>
+            <motion.h1
+              style={reduced ? undefined : { color: nameColor, textShadow: nameGlow }}
+              className="font-[family-name:var(--font-space-grotesk)] text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-black text-white leading-[0.92] tracking-[-0.04em] select-none"
+            >
               Shlok{" "}
-              <span className="relative inline-block text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-200 to-indigo-300 drop-shadow-[0_0_40px_rgba(56,189,248,0.45)]">
+              <motion.span
+                style={reduced ? undefined : { filter: gradientFilter }}
+                className="relative inline-block text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-200 to-indigo-300 drop-shadow-[0_0_40px_rgba(56,189,248,0.45)]"
+              >
                 Sathwara
                 <span
                   className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent bg-clip-text text-transparent pointer-events-none animate-shimmer"
                   aria-hidden
                 />
-              </span>
-            </h1>
+              </motion.span>
+            </motion.h1>
           </motion.div>
 
           {/* Magnetic Tagline */}
